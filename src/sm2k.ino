@@ -26,7 +26,7 @@
 #include "web_page.h"
 
 // Bump on each flash you want to identify later -- format: YYYY-MM-DDrN.
-#define FIRMWARE_VERSION "2026-11-20r1"
+#define FIRMWARE_VERSION "2026-11-29r1"
 
 // ---- Configuration (build flags, see platformio.ini) ------------------------
 // The thresholds and pit numbers below are the DEFAULTS. Each can be changed
@@ -1708,7 +1708,14 @@ void startNetwork() {
   WiFi.mode(WIFI_STA);
   WiFi.setTxPower(WIFI_TX_POWER);
   WiFi.setAutoReconnect(true);
-  WiFi.begin(net.wifiSsid, net.wifiPass);
+  // Join the strongest access point with this name, not the first one heard.
+  // The Arduino default is a fast scan, which stops at the first matching AP:
+  // on a mesh or multi-AP network the board can sit on a weak, distant node and
+  // never move, because the driver only roams at very low signal. Channel 0 and
+  // no BSSID, so nothing locks it to one AP; auto-reconnect reuses this config.
+  WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
+  WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
+  WiFi.begin(net.wifiSsid, net.wifiPass, 0, nullptr);
 }
 
 // Bounded connect at boot: reboot and retry rather than sit there offline.

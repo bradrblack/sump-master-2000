@@ -6,6 +6,14 @@ to `FIRMWARE_VERSION` in `src/sm2k.ino`.
 Sump Master 2000 is a fork of the vibration-monitor project, taken at
 `2026-09-22r1`. Entries below that point are the original project's history.
 
+## 2026-11-29r1
+
+- **Joins the strongest access point.** On a mesh or multi-AP network the board
+  used to join whichever access point with the right name it heard first, and
+  stay there however weak it was. It now scans every channel and joins the
+  strongest one, at boot, on every retry and on every automatic reconnect.
+  Each join takes a second or two longer.
+
 ## 2026-11-20r1
 
 - **The web page shows when its readings are stale.** If the board hasn't
