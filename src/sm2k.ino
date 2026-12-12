@@ -152,9 +152,16 @@ const uint32_t LEVEL_INTERVAL_MS  = 5000;
 const int      LEVEL_PINGS        = 5;
 const int      LEVEL_MIN_ECHOES   = 3;       // pings that must agree for a burst to count
 // The sensor is blind closer than ~20-25 cm and can then report a double echo
-// (about twice the real distance). Anything under this counts as "at or above
-// the limit", never as a real distance.
-const float    LEVEL_MIN_CM       = 25.0f;
+// (about twice the real distance). Anything under the "closest the sensor can
+// measure" setting (default LEVEL_MIN_CM) counts as "at or above the limit",
+// never as a real distance. Echoes under it are logged so a sensor that does
+// better can be tested before the setting is lowered.
+#ifndef LEVEL_MIN_CM
+#define LEVEL_MIN_CM 25.0f
+#endif
+const float    LEVEL_MIN_CM_LOWEST  = 15.0f;  // range allowed for the setting
+const float    LEVEL_MIN_CM_HIGHEST = 40.0f;
+const uint32_t LEVEL_NEAR_LOG_MS    = 10000;  // at most one short-echo log line per 10 s
 const float    LEVEL_MAX_CM       = 450.0f;
 // A change bigger than this between readings is held as suspect until the next
 // reading confirms it (within LEVEL_CONFIRM_CM). A pump draining the pit moves
@@ -286,6 +293,7 @@ uint32_t lastBurstMs = 0;
 float    burstCm[LEVEL_PINGS];
 int      burstEchoes = 0;
 int      burstNear = 0;
+float    burstNearCm[LEVEL_PINGS];  // the too-near echoes, for the log
 bool     haveLevel = false;
 float    levelCm = 0;          // accepted water depth above the floor
 float    levelDistCm = 0;      // accepted sensor-to-water distance
@@ -362,9 +370,11 @@ struct Settings {
   float    onRms, offRms;              // m/s^2 RMS
   uint32_t runConfirmMs, stopConfirmMs;
   float    sensorToFloorCm, highWaterCm, highWaterHystCm, minDropCm;
+  float    levelMinCm;                 // closest distance the level sensor can measure
 };
 const Settings DEFAULT_SETTINGS = { ON_RMS_THRESHOLD, OFF_RMS_THRESHOLD, RUN_CONFIRM_MS, STOP_CONFIRM_MS,
-                                    SENSOR_TO_FLOOR_CM, HIGH_WATER_CM, HIGH_WATER_HYST_CM, MIN_DROP_CM };
+                                    SENSOR_TO_FLOOR_CM, HIGH_WATER_CM, HIGH_WATER_HYST_CM, MIN_DROP_CM,
+                                    LEVEL_MIN_CM };
 Settings cfg = DEFAULT_SETTINGS;
 
 // ---- Connection settings ------------------------------------------------------
@@ -1451,10 +1461,24 @@ void evaluateBurst(uint32_t now) {
     dist = burstCm[burstEchoes / 2];
     status = LEVEL_OK;
   } else if (burstNear >= LEVEL_MIN_ECHOES) {
-    dist = LEVEL_MIN_CM;
+    dist = cfg.levelMinCm;
     status = LEVEL_NEAR_LIMIT;
   } else {
     status = LEVEL_MISSING;
+  }
+
+  if (burstNear > 0) {
+    static uint32_t lastNearLogMs = 0;
+    if (!lastNearLogMs || now - lastNearLogMs >= LEVEL_NEAR_LOG_MS) {
+      lastNearLogMs = now;
+      char list[8 * LEVEL_PINGS] = "";
+      for (int i = 0; i < burstNear; i++) {
+        size_t n = strlen(list);
+        snprintf(list + n, sizeof(list) - n, "%s%.1f", i ? " " : "", burstNearCm[i]);
+      }
+      logf("[level] echoes under %.0f cm: %s cm (%d of %d pings; %d farther)", cfg.levelMinCm, list,
+           burstNear, LEVEL_PINGS, burstEchoes);
+    }
   }
 
   if (status == LEVEL_MISSING) {
@@ -1519,7 +1543,7 @@ void serviceLevel(uint32_t now) {
   if (r == JsnSr04t::PENDING) return;
   if (r == JsnSr04t::ECHO) {
     float cm = echoUs * soundCmPerUs(now) / 2.0f;
-    if (cm < LEVEL_MIN_CM) burstNear++;
+    if (cm < cfg.levelMinCm) burstNearCm[burstNear++] = cm;
     else if (cm <= LEVEL_MAX_CM) burstCm[burstEchoes++] = cm;
   }
   if (++burstPing < LEVEL_PINGS) {
@@ -1803,7 +1827,7 @@ void checkWiFiWatchdog() {
 // Calibration settings (NVS) and the web page
 // ==========================================
 // Deepest water the level sensor can still measure, below its blind zone.
-float maxHighWaterCm(float sensorToFloorCm) { return sensorToFloorCm - LEVEL_MIN_CM; }
+float maxHighWaterCm(const Settings &c) { return c.sensorToFloorCm - c.levelMinCm; }
 
 // Returns nullptr if the settings make sense, or what's wrong with them.
 const char *settingsProblem(const Settings &c) {
@@ -1813,14 +1837,20 @@ const char *settingsProblem(const Settings &c) {
   if (c.stopConfirmMs < 500 || c.stopConfirmMs > 60000) return "The stop time must be between 0.5 and 60 seconds.";
   if (!(c.sensorToFloorCm >= 30.0f && c.sensorToFloorCm <= LEVEL_MAX_CM)) return "Sensor to pit floor must be between 30 and 450 cm.";
   if (!(c.highWaterCm >= 1.0f && c.highWaterCm < c.sensorToFloorCm)) return "The high-water depth must be at least 1 cm and less than the sensor-to-floor distance.";
-  // Water closer to the sensor than LEVEL_MIN_CM can't be measured, only seen
+  if (!(c.levelMinCm >= LEVEL_MIN_CM_LOWEST && c.levelMinCm <= LEVEL_MIN_CM_HIGHEST)) {
+    static char msg[96];
+    snprintf(msg, sizeof(msg), "The closest the sensor can measure must be between %.0f and %.0f cm.",
+             LEVEL_MIN_CM_LOWEST, LEVEL_MIN_CM_HIGHEST);
+    return msg;
+  }
+  // Water closer to the sensor than levelMinCm can't be measured, only seen
   // as "at the sensor's limit" (which always raises the alarm), so a deeper
   // high-water depth would never be reached and the alarm would come early.
-  if (c.highWaterCm > maxHighWaterCm(c.sensorToFloorCm) + 0.05f) {
+  if (c.highWaterCm > maxHighWaterCm(c) + 0.05f) {
     static char msg[200];
     snprintf(msg, sizeof(msg), "The high-water depth can be at most %.1f cm: the sensor can't measure water closer "
              "than %.0f cm to it, so it raises the alarm at %.1f cm whatever this is set to.",
-             maxHighWaterCm(c.sensorToFloorCm), LEVEL_MIN_CM, maxHighWaterCm(c.sensorToFloorCm));
+             maxHighWaterCm(c), c.levelMinCm, maxHighWaterCm(c));
     return msg;
   }
   if (!(c.highWaterHystCm >= 0.5f && c.highWaterHystCm <= c.highWaterCm)) return "The alarm-clear distance must be between 0.5 cm and the high-water depth.";
@@ -1841,14 +1871,15 @@ void loadSettings() {
     c.highWaterCm     = prefs.getFloat("c_high", c.highWaterCm);
     c.highWaterHystCm = prefs.getFloat("c_hyst", c.highWaterHystCm);
     c.minDropCm       = prefs.getFloat("c_drop", c.minDropCm);
+    c.levelMinCm      = prefs.getFloat("c_blind", c.levelMinCm);
   }
   prefs.end();
   // Settings saved before the blind-zone check existed: lower the alarm depth
   // to what the sensor can measure rather than throwing every setting away.
-  if (any && c.highWaterCm > maxHighWaterCm(c.sensorToFloorCm) && maxHighWaterCm(c.sensorToFloorCm) >= 1.0f) {
+  if (any && c.highWaterCm > maxHighWaterCm(c) && maxHighWaterCm(c) >= 1.0f) {
     logf("[cfg] high-water depth %.1f cm is deeper than the sensor can measure; using %.1f cm",
-         c.highWaterCm, maxHighWaterCm(c.sensorToFloorCm));
-    c.highWaterCm = maxHighWaterCm(c.sensorToFloorCm);
+         c.highWaterCm, maxHighWaterCm(c));
+    c.highWaterCm = maxHighWaterCm(c);
     if (c.highWaterHystCm > c.highWaterCm) c.highWaterHystCm = c.highWaterCm;
   }
   const char *problem = settingsProblem(c);
@@ -1857,9 +1888,9 @@ void loadSettings() {
     c = DEFAULT_SETTINGS;
   }
   cfg = c;
-  logf("[cfg] %s: start %.2f / stop %.2f m/s^2, confirm %.1f / %.1f s, floor %.1f cm, high water %.1f cm (-%.1f), drop %.1f cm",
+  logf("[cfg] %s: start %.2f / stop %.2f m/s^2, confirm %.1f / %.1f s, floor %.1f cm, high water %.1f cm (-%.1f), drop %.1f cm, sensor min %.1f cm",
        any && !problem ? "saved settings" : "firmware defaults", cfg.onRms, cfg.offRms, cfg.runConfirmMs / 1000.0f,
-       cfg.stopConfirmMs / 1000.0f, cfg.sensorToFloorCm, cfg.highWaterCm, cfg.highWaterHystCm, cfg.minDropCm);
+       cfg.stopConfirmMs / 1000.0f, cfg.sensorToFloorCm, cfg.highWaterCm, cfg.highWaterHystCm, cfg.minDropCm, cfg.levelMinCm);
 }
 
 // Puts new settings into force and saves them (or, with useDefaults, forgets
@@ -1870,7 +1901,7 @@ void applySettings(const Settings &c, bool useDefaults) {
   cfg = c;
   prefs.begin(NVS_NS, false);
   if (useDefaults) {
-    for (const char *k : {"c_on", "c_off", "c_runms", "c_stopms", "c_floor", "c_high", "c_hyst", "c_drop"}) prefs.remove(k);
+    for (const char *k : {"c_on", "c_off", "c_runms", "c_stopms", "c_floor", "c_high", "c_hyst", "c_drop", "c_blind"}) prefs.remove(k);
   } else {
     prefs.putFloat("c_on", c.onRms);
     prefs.putFloat("c_off", c.offRms);
@@ -1880,6 +1911,7 @@ void applySettings(const Settings &c, bool useDefaults) {
     prefs.putFloat("c_high", c.highWaterCm);
     prefs.putFloat("c_hyst", c.highWaterHystCm);
     prefs.putFloat("c_drop", c.minDropCm);
+    prefs.putFloat("c_blind", c.levelMinCm);
   }
   prefs.end();
   if (shift != 0) {
@@ -1891,14 +1923,14 @@ void applySettings(const Settings &c, bool useDefaults) {
   // The debounce timers were measured against the old thresholds.
   aboveSince = 0;
   belowSince = 0;
-  logf("[cfg] %s: start %.2f / stop %.2f m/s^2, confirm %.1f / %.1f s, floor %.1f cm, high water %.1f cm (-%.1f), drop %.1f cm",
+  logf("[cfg] %s: start %.2f / stop %.2f m/s^2, confirm %.1f / %.1f s, floor %.1f cm, high water %.1f cm (-%.1f), drop %.1f cm, sensor min %.1f cm",
        useDefaults ? "reset to firmware defaults" : "settings changed", cfg.onRms, cfg.offRms, cfg.runConfirmMs / 1000.0f,
-       cfg.stopConfirmMs / 1000.0f, cfg.sensorToFloorCm, cfg.highWaterCm, cfg.highWaterHystCm, cfg.minDropCm);
-  char fields[200] = "";
+       cfg.stopConfirmMs / 1000.0f, cfg.sensorToFloorCm, cfg.highWaterCm, cfg.highWaterHystCm, cfg.minDropCm, cfg.levelMinCm);
+  char fields[240] = "";
   addField(fields, sizeof(fields), "rms_on=%.3f,rms_off=%.3f,run_confirm_s=%.1f,stop_confirm_s=%.1f", cfg.onRms, cfg.offRms,
            cfg.runConfirmMs / 1000.0f, cfg.stopConfirmMs / 1000.0f);
-  addField(fields, sizeof(fields), "floor_cm=%.1f,high_water_cm=%.1f,hyst_cm=%.1f,min_drop_cm=%.1f", cfg.sensorToFloorCm,
-           cfg.highWaterCm, cfg.highWaterHystCm, cfg.minDropCm);
+  addField(fields, sizeof(fields), "floor_cm=%.1f,high_water_cm=%.1f,hyst_cm=%.1f,min_drop_cm=%.1f,sensor_min_cm=%.1f",
+           cfg.sensorToFloorCm, cfg.highWaterCm, cfg.highWaterHystCm, cfg.minDropCm, cfg.levelMinCm);
   tgPoint("sump_config", fields);
   uint32_t now = millis();
   if (levelFresh(now)) checkHighWater(now);
@@ -1947,8 +1979,9 @@ void handleWebStatus() {
           (unsigned long)vibLastRun.n, vibLastRun.avg(), vibLastRun.mn, vibLastRun.mx, lastRunSeconds,
           (unsigned long)((now - lastRunEndMs) / 1000));
   jsonAdd(j, sizeof(j), "\"cfg\":{\"on\":%.3g,\"off\":%.3g,\"run_ms\":%lu,\"stop_ms\":%lu,\"floor_cm\":%.4g,\"high_cm\":%.4g,"
-          "\"hyst_cm\":%.4g,\"drop_cm\":%.4g},", cfg.onRms, cfg.offRms, (unsigned long)cfg.runConfirmMs,
-          (unsigned long)cfg.stopConfirmMs, cfg.sensorToFloorCm, cfg.highWaterCm, cfg.highWaterHystCm, cfg.minDropCm);
+          "\"hyst_cm\":%.4g,\"drop_cm\":%.4g,\"blind_cm\":%.4g},", cfg.onRms, cfg.offRms, (unsigned long)cfg.runConfirmMs,
+          (unsigned long)cfg.stopConfirmMs, cfg.sensorToFloorCm, cfg.highWaterCm, cfg.highWaterHystCm, cfg.minDropCm,
+          cfg.levelMinCm);
   // Guided calibration: phase 0 = none, 1 = measuring idle, 2 = measuring running.
   jsonAdd(j, sizeof(j), "\"cal\":{\"phase\":%d,\"left_s\":%lu,", (int)calPhase,
           calPhase ? (unsigned long)(((int32_t)(calEndMs - now) > 0 ? calEndMs - now : 0) / 1000) : 0UL);
@@ -2017,7 +2050,7 @@ void handleWebSettings() {
     web.send(303, "text/plain", "");
     return;
   }
-  for (const char *k : {"on", "off", "run_s", "stop_s", "floor", "high", "hyst", "drop"}) {
+  for (const char *k : {"on", "off", "run_s", "stop_s", "floor", "high", "hyst", "drop", "blind"}) {
     if (!web.hasArg(k) || !web.arg(k).length()) return sendSettingsError("Every field needs a number.");
   }
   Settings c;
@@ -2029,6 +2062,7 @@ void handleWebSettings() {
   c.highWaterCm     = web.arg("high").toFloat();
   c.highWaterHystCm = web.arg("hyst").toFloat();
   c.minDropCm       = web.arg("drop").toFloat();
+  c.levelMinCm      = web.arg("blind").toFloat();
   const char *problem = settingsProblem(c);
   if (problem) return sendSettingsError(problem);
   applySettings(c, false);

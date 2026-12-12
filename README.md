@@ -479,6 +479,7 @@ firmware updates.
 | Sensor to pit floor (cm) | `SENSOR_TO_FLOOR_CM` |
 | High-water alarm depth, and how far below it clears (cm) | `HIGH_WATER_CM`, `HIGH_WATER_HYST_CM` |
 | A run should lower the water by (cm) | `MIN_DROP_CM` |
+| Closest the level sensor can measure (cm) | `LEVEL_MIN_CM` 25 (15 to 40 allowed) |
 
 - **Vibration thresholds:** use the **Calibrate** card on the web page.
   1. With the pump **off** (and the house as busy as it usually is), press
@@ -505,8 +506,16 @@ firmware updates.
   `Pump cycle: on at X cm, off at Y cm, dropped Z cm`, so after a few real
   cycles set the high-water depth a few cm above the normal "on" level and the
   expected drop well below the normal drop. The high-water depth can be at
-  most the sensor-to-floor distance minus 25 cm: the sensor can't measure
-  water closer than that, and raises the alarm as soon as the water gets there.
+  most the sensor-to-floor distance minus the closest the sensor can measure
+  (25 cm by default): the sensor can't measure water closer than that, and
+  raises the alarm as soon as the water gets there.
+- **Sensor minimum:** the JSN-SR04T is rated from 25 cm, and some versions
+  claim 20 cm. Echoes closer than the setting are logged as
+  `[level] echoes under 25 cm: 18.2 18.4 19.0 cm (...)`. To test a sensor, hold
+  something flat at 15, 20 and 25 cm and check that it reads steadily. Too
+  close, it gives a double echo of about twice the real distance (e.g. 40 cm
+  for 20 cm), which isn't caught once the setting is lowered. Lower the setting
+  only to a distance that read steadily.
 - A settings change is recorded in InfluxDB (`sump_config`) and marked on the
   dashboard.
 

@@ -16,6 +16,12 @@ Sump Master 2000 is a fork of the vibration-monitor project, taken at
   38 cm setting). Saving such a depth is now refused with the largest allowed
   value, and a depth saved by older firmware is lowered to it at boot (logged
   as `[cfg] high-water depth ... using ...`); the other settings are kept.
+- **The closest the level sensor can measure is a setting** ("Closest the level
+  sensor can measure", 25 cm by default, 15 to 40 allowed), for sensors that
+  manage 20 cm. The high-water limit above follows it.
+- **Echoes closer than that are logged** (`[level] echoes under 25 cm: ...`, at
+  most every 10 s), so a sensor can be tested before the setting is lowered.
+  `sump_config` gains `sensor_min_cm`.
 
 ## 2026-11-29r1
 
