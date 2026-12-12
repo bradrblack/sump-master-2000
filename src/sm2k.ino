@@ -26,7 +26,7 @@
 #include "web_page.h"
 
 // Bump on each flash you want to identify later -- format: YYYY-MM-DDrN.
-#define FIRMWARE_VERSION "2026-11-29r1"
+#define FIRMWARE_VERSION "2026-12-12r1"
 
 // ---- Configuration (build flags, see platformio.ini) ------------------------
 // The thresholds and pit numbers below are the DEFAULTS. Each can be changed
@@ -2211,7 +2211,7 @@ void handleWebConnections() {
          pass = web.arg("mqtt_pass"), admin = web.arg("admin"), port = web.arg("mqtt_port");
   tg.trim(); topic.trim(); host.trim(); user.trim();
   if (tg.length() >= sizeof(c.telegrafUrl) || !plainText(tg.c_str()) || (tg.length() && !tg.startsWith("http://")))
-    return sendSettingsError("The Telegraf address must start with http:// (or be empty to turn it off).");
+    return sendSettingsError("The Telegraf address must start with http://, e.g. http://192.168.1.10:8186/sump (or be empty to turn it off).");
   if (topic.length() >= sizeof(c.ntfyTopic) || !plainText(topic.c_str()) || topic.indexOf('/') >= 0)
     return sendSettingsError("The ntfy topic can only contain letters, digits, - and _.");
   if (host.length() >= sizeof(c.mqttHost) || !plainText(host.c_str()) || host.indexOf('/') >= 0 || host.indexOf(':') >= 0)

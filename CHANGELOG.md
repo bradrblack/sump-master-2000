@@ -6,6 +6,14 @@ to `FIRMWARE_VERSION` in `src/sm2k.ino`.
 Sump Master 2000 is a fork of the vibration-monitor project, taken at
 `2026-09-22r1`. Entries below that point are the original project's history.
 
+## 2026-12-12r1
+
+- **Clearer Telegraf address box on the web page.** The box is the address of
+  Telegraf's listener, not InfluxDB's, so the label now says so, the example
+  is a full address (`http://192.168.1.10:8186/sump`), and the note under the
+  Connections card explains that InfluxDB's address, bucket and token live in
+  Telegraf. No change to how data is sent.
+
 ## 2026-11-29r1
 
 - **Joins the strongest access point.** On a mesh or multi-AP network the board

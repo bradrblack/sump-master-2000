@@ -96,7 +96,7 @@ ol{margin:0 0 10px;padding-left:20px}ol li{margin-bottom:10px}.row{display:flex;
 </form><p class="note">The name is the board's network name (<i>name</i>.local) and is used in notifications, as the InfluxDB <code>device</code> tag and as the Home Assistant device; lowercase letters, digits and -. Give each board its own. Renaming restarts the board under its new address. The time zone sets log times, the daily report and the 3 AM restart, and takes effect at once.</p></div>
 <div class="card"><h2>Connections</h2><div id="csaved"></div><p class="sub" id="cstat">&nbsp;</p>
 <form method="post" action="/connections" id="fc">
-<label>Telegraf address (empty turns it off)<input name="tg_url" placeholder="http://server:8186/sump" autocapitalize="off"></label>
+<label>Telegraf listener address, not InfluxDB (empty turns it off)<input name="tg_url" placeholder="http://192.168.1.10:8186/sump" autocapitalize="off"></label>
 <label>ntfy topic<input name="ntfy" autocomplete="off" autocapitalize="off"></label>
 <label class="chk"><input type="checkbox" name="ntfy_off" value="1">Turn ntfy pushes off</label>
 <label>MQTT broker for Home Assistant (empty turns it off)<input name="mqtt_host" placeholder="192.168.1.10" autocapitalize="off"></label>
@@ -105,7 +105,7 @@ ol{margin:0 0 10px;padding-left:20px}ol li{margin-bottom:10px}.row{display:flex;
 <label>MQTT password<input name="mqtt_pass" type="password" autocomplete="new-password"></label>
 <label>New admin password<input name="admin" type="password" autocomplete="new-password" placeholder="leave empty to keep the current one"></label>
 <div class="btns"><button class="go" type="submit">Save connections</button></div>
-</form><p class="note">The ntfy topic and the passwords are never shown here; leave those boxes empty to keep what is saved. Changes take effect at once, with no restart.</p></div>
+</form><p class="note">Readings go to Telegraf's listener (port 8186, path <code>/sump</code>, as set in <code>telegraf/sump.conf</code>), which writes them to InfluxDB; the InfluxDB address (port 8086), bucket and token are set in Telegraf, not here. The ntfy topic and the passwords are never shown here; leave those boxes empty to keep what is saved. Changes take effect at once, with no restart.</p></div>
 <div class="card"><h2>Maintenance</h2>
 <form method="post" action="/update" enctype="multipart/form-data" id="fu">
 <label class="full">Firmware update (<code>.pio/build/sump/firmware.bin</code>)<input type="file" name="fw" accept=".bin" required></label>
