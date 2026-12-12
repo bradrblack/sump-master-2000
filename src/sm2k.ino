@@ -26,7 +26,7 @@
 #include "web_page.h"
 
 // Bump on each flash you want to identify later -- format: YYYY-MM-DDrN.
-#define FIRMWARE_VERSION "2026-11-29r1"
+#define FIRMWARE_VERSION "2026-12-12r1"
 
 // ---- Configuration (build flags, see platformio.ini) ------------------------
 // The thresholds and pit numbers below are the DEFAULTS. Each can be changed
@@ -1802,6 +1802,9 @@ void checkWiFiWatchdog() {
 // ==========================================
 // Calibration settings (NVS) and the web page
 // ==========================================
+// Deepest water the level sensor can still measure, below its blind zone.
+float maxHighWaterCm(float sensorToFloorCm) { return sensorToFloorCm - LEVEL_MIN_CM; }
+
 // Returns nullptr if the settings make sense, or what's wrong with them.
 const char *settingsProblem(const Settings &c) {
   if (!(c.onRms >= 0.05f && c.onRms <= 20.0f)) return "The start threshold must be between 0.05 and 20 m/s^2.";
@@ -1810,6 +1813,16 @@ const char *settingsProblem(const Settings &c) {
   if (c.stopConfirmMs < 500 || c.stopConfirmMs > 60000) return "The stop time must be between 0.5 and 60 seconds.";
   if (!(c.sensorToFloorCm >= 30.0f && c.sensorToFloorCm <= LEVEL_MAX_CM)) return "Sensor to pit floor must be between 30 and 450 cm.";
   if (!(c.highWaterCm >= 1.0f && c.highWaterCm < c.sensorToFloorCm)) return "The high-water depth must be at least 1 cm and less than the sensor-to-floor distance.";
+  // Water closer to the sensor than LEVEL_MIN_CM can't be measured, only seen
+  // as "at the sensor's limit" (which always raises the alarm), so a deeper
+  // high-water depth would never be reached and the alarm would come early.
+  if (c.highWaterCm > maxHighWaterCm(c.sensorToFloorCm) + 0.05f) {
+    static char msg[200];
+    snprintf(msg, sizeof(msg), "The high-water depth can be at most %.1f cm: the sensor can't measure water closer "
+             "than %.0f cm to it, so it raises the alarm at %.1f cm whatever this is set to.",
+             maxHighWaterCm(c.sensorToFloorCm), LEVEL_MIN_CM, maxHighWaterCm(c.sensorToFloorCm));
+    return msg;
+  }
   if (!(c.highWaterHystCm >= 0.5f && c.highWaterHystCm <= c.highWaterCm)) return "The alarm-clear distance must be between 0.5 cm and the high-water depth.";
   if (!(c.minDropCm >= 0.0f && c.minDropCm <= 100.0f)) return "The expected drop must be between 0 and 100 cm.";
   return nullptr;
@@ -1830,6 +1843,14 @@ void loadSettings() {
     c.minDropCm       = prefs.getFloat("c_drop", c.minDropCm);
   }
   prefs.end();
+  // Settings saved before the blind-zone check existed: lower the alarm depth
+  // to what the sensor can measure rather than throwing every setting away.
+  if (any && c.highWaterCm > maxHighWaterCm(c.sensorToFloorCm) && maxHighWaterCm(c.sensorToFloorCm) >= 1.0f) {
+    logf("[cfg] high-water depth %.1f cm is deeper than the sensor can measure; using %.1f cm",
+         c.highWaterCm, maxHighWaterCm(c.sensorToFloorCm));
+    c.highWaterCm = maxHighWaterCm(c.sensorToFloorCm);
+    if (c.highWaterHystCm > c.highWaterCm) c.highWaterHystCm = c.highWaterCm;
+  }
   const char *problem = settingsProblem(c);
   if (problem) {
     logf("[cfg] saved settings rejected (%s); using the firmware defaults", problem);

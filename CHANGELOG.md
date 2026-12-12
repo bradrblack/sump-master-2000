@@ -6,6 +6,17 @@ to `FIRMWARE_VERSION` in `src/sm2k.ino`.
 Sump Master 2000 is a fork of the vibration-monitor project, taken at
 `2026-09-22r1`. Entries below that point are the original project's history.
 
+## 2026-12-12r1
+
+- **The high-water depth can't be set deeper than the sensor can measure.** The
+  level sensor can't measure water closer than 25 cm to it; water there reads
+  "at least N cm deep (at the sensor's limit)" and always raises the alarm. A
+  high-water depth deeper than the sensor-to-floor distance minus 25 cm could
+  never be reached, so the alarm came early (at 35 cm with a 60 cm pit and a
+  38 cm setting). Saving such a depth is now refused with the largest allowed
+  value, and a depth saved by older firmware is lowered to it at boot (logged
+  as `[cfg] high-water depth ... using ...`); the other settings are kept.
+
 ## 2026-11-29r1
 
 - **Joins the strongest access point.** On a mesh or multi-AP network the board

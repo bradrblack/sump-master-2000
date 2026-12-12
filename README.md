@@ -504,7 +504,9 @@ firmware updates.
   distance). Every pump run is logged (and stored in `sump_cycle`) as
   `Pump cycle: on at X cm, off at Y cm, dropped Z cm`, so after a few real
   cycles set the high-water depth a few cm above the normal "on" level and the
-  expected drop well below the normal drop.
+  expected drop well below the normal drop. The high-water depth can be at
+  most the sensor-to-floor distance minus 25 cm: the sensor can't measure
+  water closer than that, and raises the alarm as soon as the water gets there.
 - A settings change is recorded in InfluxDB (`sump_config`) and marked on the
   dashboard.
 
