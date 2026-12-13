@@ -71,6 +71,7 @@ ol{margin:0 0 10px;padding-left:20px}ol li{margin-bottom:10px}.row{display:flex;
 <label>Seconds of vibration to count as started<input name="run_s" inputmode="decimal" required></label>
 <label>Seconds of quiet to count as stopped<input name="stop_s" inputmode="decimal" required></label>
 <label>Sensor to pit floor (cm)<input name="floor" inputmode="decimal" required></label>
+<label>Closest the level sensor can measure (cm)<input name="blind" inputmode="decimal" required></label>
 <label>High-water alarm depth (cm)<input name="high" inputmode="decimal" required></label>
 <label>Alarm clears this far below (cm)<input name="hyst" inputmode="decimal" required></label>
 <label>A run should lower the water by (cm)<input name="drop" inputmode="decimal" required></label>
@@ -174,7 +175,7 @@ $('calrun').textContent=c.phase==2?'measuring… '+c.left_s+' s left':c.run.n?'a
 const r=suggest(c.idle,c.run);sug=r[0];$('sugg').textContent=r[1];$('use').disabled=!sug||busy;
 hist.push(s.rms_max);if(hist.length>150)hist.shift();draw();
 if(!filled){filled=true;const F=$('fs'),k=s.cfg;F.on.value=k.on;F.off.value=k.off;F.run_s.value=k.run_ms/1000;F.stop_s.value=k.stop_ms/1000;
-F.floor.value=k.floor_cm;F.high.value=k.high_cm;F.hyst.value=k.hyst_cm;F.drop.value=k.drop_cm;
+F.floor.value=k.floor_cm;F.high.value=k.high_cm;F.hyst.value=k.hyst_cm;F.drop.value=k.drop_cm;F.blind.value=k.blind_cm;
 const D=$('fd');D.name.value=s.device;D.tz.value=s.conn.tz;
 const G=$('fc'),n=s.conn;G.tg_url.value=n.tg_url;G.mqtt_host.value=n.mqtt_host;G.mqtt_port.value=n.mqtt_port;G.mqtt_user.value=n.mqtt_user;
 G.ntfy.placeholder=n.ntfy?'set; leave empty to keep it':'not set';G.mqtt_pass.placeholder=n.mqtt_pass?'set; leave empty to keep it':'not set';}

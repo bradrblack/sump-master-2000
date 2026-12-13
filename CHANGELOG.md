@@ -6,6 +6,40 @@ to `FIRMWARE_VERSION` in `src/sm2k.ino`.
 Sump Master 2000 is a fork of the vibration-monitor project, taken at
 `2026-09-22r1`. Entries below that point are the original project's history.
 
+## 2026-12-13r2
+
+- **No stale high-water state in Home Assistant after a restart.** On
+  reconnecting, the board sent "online" before its fresh state, so Home
+  Assistant briefly applied the state still kept by the broker from before
+  the restart. If high water was on then, an automation on it turning on
+  fired, even though the alarm had cleared. The fresh state now goes first.
+
+## 2026-12-13r1
+
+- **A high-water alarm re-checks when its settings change.** Changing the
+  alarm depth, the sensor-to-floor distance or the sensor minimum now clears
+  an active alarm at once if the water is below the new alarm depth. Before,
+  it waited for the usual clearing gap (5 cm below the alarm depth), so an
+  alarm raised under the old settings could stay on, repeating "STILL HIGH
+  WATER" every 30 minutes, while the water sat just below the new depth.
+
+## 2026-12-12r1
+
+- **The high-water depth can't be set deeper than the sensor can measure.** The
+  level sensor can't measure water closer than 25 cm to it; water there reads
+  "at least N cm deep (at the sensor's limit)" and always raises the alarm. A
+  high-water depth deeper than the sensor-to-floor distance minus 25 cm could
+  never be reached, so the alarm came early (at 35 cm with a 60 cm pit and a
+  38 cm setting). Saving such a depth is now refused with the largest allowed
+  value, and a depth saved by older firmware is lowered to it at boot (logged
+  as `[cfg] high-water depth ... using ...`); the other settings are kept.
+- **The closest the level sensor can measure is a setting** ("Closest the level
+  sensor can measure", 25 cm by default, 15 to 40 allowed), for sensors that
+  manage 20 cm. The high-water limit above follows it.
+- **Echoes closer than that are logged** (`[level] echoes under 25 cm: ...`, at
+  most every 10 s), so a sensor can be tested before the setting is lowered.
+  `sump_config` gains `sensor_min_cm`.
+
 ## 2026-11-29r1
 
 - **Joins the strongest access point.** On a mesh or multi-AP network the board
