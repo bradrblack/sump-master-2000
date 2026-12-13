@@ -6,6 +6,15 @@ to `FIRMWARE_VERSION` in `src/sm2k.ino`.
 Sump Master 2000 is a fork of the vibration-monitor project, taken at
 `2026-09-22r1`. Entries below that point are the original project's history.
 
+## 2026-12-13r1
+
+- **A high-water alarm re-checks when its settings change.** Changing the
+  alarm depth, the sensor-to-floor distance or the sensor minimum now clears
+  an active alarm at once if the water is below the new alarm depth. Before,
+  it waited for the usual clearing gap (5 cm below the alarm depth), so an
+  alarm raised under the old settings could stay on, repeating "STILL HIGH
+  WATER" every 30 minutes, while the water sat just below the new depth.
+
 ## 2026-12-12r1
 
 - **The high-water depth can't be set deeper than the sensor can measure.** The

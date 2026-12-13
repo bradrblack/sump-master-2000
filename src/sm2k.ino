@@ -26,7 +26,7 @@
 #include "web_page.h"
 
 // Bump on each flash you want to identify later -- format: YYYY-MM-DDrN.
-#define FIRMWARE_VERSION "2026-12-12r1"
+#define FIRMWARE_VERSION "2026-12-13r1"
 
 // ---- Configuration (build flags, see platformio.ini) ------------------------
 // The thresholds and pit numbers below are the DEFAULTS. Each can be changed
@@ -1396,8 +1396,13 @@ float soundCmPerUs(uint32_t now) {
   return (331.3f + 0.606f * t) / 10000.0f;
 }
 
-void checkHighWater(uint32_t now) {
+// rearm: the alarm settings just changed, so an active alarm clears as soon as
+// the level is below the new alarm depth, without waiting for the hysteresis
+// gap. Otherwise an alarm raised under the old settings stays latched (and
+// repeats every 30 min) while the water sits between the two.
+void checkHighWater(uint32_t now, bool rearm = false) {
   bool high = levelNearLimit || levelCm >= cfg.highWaterCm;
+  float clearBelow = rearm ? cfg.highWaterCm : cfg.highWaterCm - cfg.highWaterHystCm;
   if (!highWater && high) {
     highWater = true;
     mqttDirty = true;
@@ -1409,7 +1414,7 @@ void checkHighWater(uint32_t now) {
     notify(PRIO_URGENT, "rotating_light", ": HIGH WATER",
            "Water %s (alarm at %.1f cm). Pump %s.", levelText().c_str(), cfg.highWaterCm,
            deviceRunning ? "running" : "not running");
-  } else if (highWater && !levelNearLimit && levelCm < cfg.highWaterCm - cfg.highWaterHystCm) {
+  } else if (highWater && !levelNearLimit && levelCm < clearBelow) {
     highWater = false;
     mqttDirty = true;
     logf("High water cleared: %s", levelText().c_str());
@@ -1898,6 +1903,7 @@ void loadSettings() {
 // distance changed, so the level doesn't appear to jump.
 void applySettings(const Settings &c, bool useDefaults) {
   float shift = c.sensorToFloorCm - cfg.sensorToFloorCm;
+  bool alarmChanged = shift != 0 || c.highWaterCm != cfg.highWaterCm || c.levelMinCm != cfg.levelMinCm;
   cfg = c;
   prefs.begin(NVS_NS, false);
   if (useDefaults) {
@@ -1933,7 +1939,7 @@ void applySettings(const Settings &c, bool useDefaults) {
            cfg.sensorToFloorCm, cfg.highWaterCm, cfg.highWaterHystCm, cfg.minDropCm, cfg.levelMinCm);
   tgPoint("sump_config", fields);
   uint32_t now = millis();
-  if (levelFresh(now)) checkHighWater(now);
+  if (levelFresh(now)) checkHighWater(now, alarmChanged);
 }
 
 // Appends to a JSON buffer; a NaN or missing number is written as null.
