@@ -26,7 +26,7 @@
 #include "web_page.h"
 
 // Bump on each flash you want to identify later -- format: YYYY-MM-DDrN.
-#define FIRMWARE_VERSION "2026-12-13r1"
+#define FIRMWARE_VERSION "2026-12-13r2"
 
 // ---- Configuration (build flags, see platformio.ini) ------------------------
 // The thresholds and pit numbers below are the DEFAULTS. Each can be changed
@@ -2245,6 +2245,11 @@ void serviceMqtt(uint32_t now) {
     }
     mqttFailLogged = false;
     logf("[mqtt] connected to %s:%u", net.mqttHost, (unsigned)net.mqttPort);
+    // Fresh state before "online": the broker still holds the last retained
+    // state from before a restart, and Home Assistant applies it the moment the
+    // device comes back online. A high-water alarm that was on then would fire
+    // "unavailable -> on" automations although it's no longer on.
+    if (publishMqttState(now)) lastMqttStateMs = now;
     mqtt.publish(will, "online", true);
     mqttDiscoveryIdx = 0;
     mqttDirty = true;

@@ -6,6 +6,14 @@ to `FIRMWARE_VERSION` in `src/sm2k.ino`.
 Sump Master 2000 is a fork of the vibration-monitor project, taken at
 `2026-09-22r1`. Entries below that point are the original project's history.
 
+## 2026-12-13r2
+
+- **No stale high-water state in Home Assistant after a restart.** On
+  reconnecting, the board sent "online" before its fresh state, so Home
+  Assistant briefly applied the state still kept by the broker from before
+  the restart. If high water was on then, an automation on it turning on
+  fired, even though the alarm had cleared. The fresh state now goes first.
+
 ## 2026-12-13r1
 
 - **A high-water alarm re-checks when its settings change.** Changing the
