@@ -128,8 +128,9 @@ panels.append(panel(
     "state-timeline", "Pump and alarms", 0, 4, 24, 5,
     [tgt("A", state_series("sump_event", "running", "Pump")),
      tgt("B", state_series("sump_alarm", "active", "High water"))],
-    {"color": {"mode": "thresholds"},
-     "thresholds": {"mode": "absolute", "steps": [{"color": "#6e6e6e", "value": None}]},
+    # Fixed colour, not "thresholds": in thresholds mode the timeline merges values by
+    # threshold step and labels every bar "-∞+" instead of using the ON/OFF mappings.
+    {"color": {"mode": "fixed", "fixedColor": "#6e6e6e"},
      "custom": {"fillOpacity": 80, "lineWidth": 0, "spanNulls": True, "insertNulls": False}},
     [by_name("Pump", {"mappings": ON_OFF}), by_name("High water", {"mappings": HIGH_OK})],
     {"mergeValues": True, "showValue": "auto", "alignValue": "center", "rowHeight": 0.8,
@@ -147,7 +148,9 @@ def points(size=7):
 panels.append(panel(
     "timeseries", "Water depth above the pit floor", 0, 9, 24, 9,
     [tgt("A", series("sump", "level_cm", "Water depth")),
-     tgt("B", series("sump_cycle", "level_before_cm", "Pump on at")),
+     # From the start event, so the point sits where the run began. sump_cycle's
+     # level_before_cm is written with level_after_cm after the run, at the same time.
+     tgt("B", series("sump_event", "level_cm", "Pump on at")),
      tgt("C", series("sump_cycle", "level_after_cm", "Pump off at")),
      tgt("D", hline("high_water_cm", "High-water alarm"))],
     dict(TS_DEFAULTS, unit="suffix: cm", decimals=1, min=0),
@@ -158,8 +161,8 @@ panels.append(panel(
                                   "custom.fillOpacity": 0, "custom.lineWidth": 1})],
     {"legend": {"showLegend": True, "displayMode": "list", "placement": "bottom"},
      "tooltip": {"mode": "multi"}},
-    description="Water depth every 10 minutes, plus the level just before (on) and after (off) each "
-                "pump run. The on/off points show the pump's real float levels, for setting "
+    description="Water depth every 10 minutes, plus the level when each pump run started (on) "
+                "and just after it stopped (off). The on/off points show the pump's real float levels, for setting "
                 "HIGH_WATER_CM. The dashed line is the high_water_cm variable (keep it equal to the "
                 "firmware's HIGH_WATER_CM)."))
 
@@ -352,7 +355,7 @@ dashboard = {
     "annotations": annotations,
     "templating": {"list": [
         textbox("bucket", "Bucket", "CHANGE_ME", "InfluxDB bucket Telegraf writes to"),
-        textbox("device", "Device", "sump", "DEVICE_NAME of the board"),
+        textbox("device", "Device", "sm2k", "The board's device name (Device card)"),
         textbox("high_water_cm", "High water (cm)", "45", "Keep equal to the firmware's HIGH_WATER_CM"),
         textbox("min_drop_cm", "Min drop (cm)", "5", "Keep equal to the firmware's MIN_DROP_CM"),
     ]},

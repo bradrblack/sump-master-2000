@@ -102,17 +102,17 @@
         "name": "device",
         "label": "Device",
         "type": "textbox",
-        "query": "sump",
-        "description": "DEVICE_NAME of the board",
+        "query": "sm2k",
+        "description": "The board's device name (Device card)",
         "current": {
-          "text": "sump",
-          "value": "sump"
+          "text": "sm2k",
+          "value": "sm2k"
         },
         "options": [
           {
             "selected": true,
-            "text": "sump",
-            "value": "sump"
+            "text": "sm2k",
+            "value": "sm2k"
           }
         ]
       },
@@ -530,16 +530,8 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "#6e6e6e",
-                "value": null
-              }
-            ]
+            "mode": "fixed",
+            "fixedColor": "#6e6e6e"
           },
           "custom": {
             "fillOpacity": 80,
@@ -649,7 +641,7 @@
             "type": "influxdb",
             "uid": "${DS_INFLUX}"
           },
-          "query": "from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"sump_cycle\" and r._field == \"level_before_cm\" and r.device == \"${device}\")\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> rename(columns: {_value: \"Pump on at\"})"
+          "query": "from(bucket: \"${bucket}\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"sump_event\" and r._field == \"level_cm\" and r.device == \"${device}\")\n  |> keep(columns: [\"_time\", \"_value\"])\n  |> rename(columns: {_value: \"Pump on at\"})"
         },
         {
           "refId": "C",
@@ -774,7 +766,7 @@
           "mode": "multi"
         }
       },
-      "description": "Water depth every 10 minutes, plus the level just before (on) and after (off) each pump run. The on/off points show the pump's real float levels, for setting HIGH_WATER_CM. The dashed line is the high_water_cm variable (keep it equal to the firmware's HIGH_WATER_CM)."
+      "description": "Water depth every 10 minutes, plus the level when each pump run started (on) and just after it stopped (off). The on/off points show the pump's real float levels, for setting HIGH_WATER_CM. The dashed line is the high_water_cm variable (keep it equal to the firmware's HIGH_WATER_CM)."
     },
     {
       "id": 9,

@@ -6,6 +6,13 @@ to `FIRMWARE_VERSION` in `src/sm2k.ino`.
 Sump Master 2000 is a fork of the vibration-monitor project, taken at
 `2026-09-22r1`. Entries below that point are the original project's history.
 
+## 2026-12-14r1
+
+- **The "stopped" push gives the water level.** It now waits for the level
+  reading taken a few seconds after the run (the same one the level-drop check
+  uses) and reads "Stopped at ... (ran 42.0 s, water 18.5 cm, dropped 12.0 cm)".
+  If no reading comes, it goes out after a minute without the level, as before.
+
 ## 2026-12-13r2
 
 - **No stale high-water state in Home Assistant after a restart.** On
