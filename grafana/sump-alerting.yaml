@@ -59,7 +59,7 @@ groups:
               query: |
                 from(bucket: "CHANGE_ME_BUCKET")
                   |> range(start: -30m)
-                  |> filter(fn: (r) => r._measurement =~ /^sump/ and r.device == "sump")
+                  |> filter(fn: (r) => r._measurement =~ /^sump/ and r.device == "sm2k")
                   |> keep(columns: ["_time"])
                   |> map(fn: (r) => ({r with _value: 1}))
                   |> group()
@@ -83,6 +83,6 @@ groups:
             Check that the board has power and Wi-Fi (serial log, or ping sm2k.local)
             and that Telegraf is running on the InfluxDB host.
         labels:
-          device: sump
+          device: sm2k
         notification_settings:
           receiver: ntfy-sump

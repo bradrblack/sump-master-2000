@@ -286,7 +286,7 @@ UID it asks for is the last part of the data source's page URL
 
 The board POSTs InfluxDB line protocol to Telegraf's `http_listener_v2`
 (`TELEGRAF_URL`), timestamped with its own NTP-synced clock, so late or buffered
-points land at the right time. All points are tagged `device=sump`.
+points land at the right time. All points are tagged with the device name (`device=sm2k` by default, set on the Device card).
 
 | Measurement | When | Fields |
 |---|---|---|

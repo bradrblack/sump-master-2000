@@ -26,7 +26,7 @@
 #include "web_page.h"
 
 // Bump on each flash you want to identify later -- format: YYYY-MM-DDrN.
-#define FIRMWARE_VERSION "2026-12-13r2"
+#define FIRMWARE_VERSION "2026-12-14r1"
 
 // ---- Configuration (build flags, see platformio.ini) ------------------------
 // The thresholds and pit numbers below are the DEFAULTS. Each can be changed
@@ -312,6 +312,7 @@ float    runLevelBefore = NAN;
 bool     dropCheckPending = false;
 uint32_t dropStopMs = 0;
 float    dropRunSeconds = 0;
+char     dropStopAt[32] = "";  // when the run ended, for the "stopped" push
 
 // Temperature / humidity.
 bool     ahtReady = false;
@@ -1106,11 +1107,17 @@ bool startAccel() {
   return true;
 }
 
+void sendStopPush(float before, float after);
+
 // Carries on without the accelerometer: pump detection pauses (the run state
 // is frozen, not guessed), everything else continues, and one push says so.
 void accelLost(const char *why) {
   accelOk = false;
   lastAccelRetryMs = millis();
+  if (dropCheckPending) {
+    dropCheckPending = false;
+    sendStopPush(NAN, NAN);
+  }
   if (deviceRunning) {
     // Lost mid-run: the run's end can't be known. Close it out (no run time)
     // so a stale "running" doesn't hold off OTA and the nightly reboot.
@@ -1192,12 +1199,27 @@ void checkSensorWatchdog(uint32_t now) {
 // ==========================================
 // Pump runs and the level check
 // ==========================================
+// The "stopped" push, sent once the level has been re-read after the run (a few
+// seconds after the stop) so it can say where the water ended up.
+void sendStopPush(float before, float after) {
+  if (!isnan(after) && !isnan(before)) {
+    notify(PRIO_PUMP, "", " stopped", "Stopped at %s (ran %.1f s, water %.1f cm, dropped %.1f cm)",
+           dropStopAt, dropRunSeconds, after, before - after);
+  } else if (!isnan(after)) {
+    notify(PRIO_PUMP, "", " stopped", "Stopped at %s (ran %.1f s, water %.1f cm)",
+           dropStopAt, dropRunSeconds, after);
+  } else {
+    notify(PRIO_PUMP, "", " stopped", "Stopped at %s (ran %.1f s)", dropStopAt, dropRunSeconds);
+  }
+}
+
 // Records the level just before a run, to compare with the level after it.
 void startDropCheck(uint32_t now) {
   if (dropCheckPending) {
     // Started again before the level was re-read after the last run.
     dropCheckPending = false;
     logf("Pump cycle: restarted before the level was re-read, not checked");
+    sendStopPush(NAN, NAN);
   }
   // A reading from the first seconds of the run (before the start was
   // confirmed) is still close to the "on" level.
@@ -1210,6 +1232,7 @@ void startDropCheck(uint32_t now) {
 void finishDropCheck(float after) {
   dropCheckPending = false;
   float before = runLevelBefore;
+  sendStopPush(before, after);
   char fields[160] = "";
   addField(fields, sizeof(fields), "seconds=%.1f", dropRunSeconds);
   if (!isnan(before)) addField(fields, sizeof(fields), "level_before_cm=%.1f", before);
@@ -1284,7 +1307,8 @@ void setRunState(bool running, uint32_t eventMs) {
       logf("[vib] run: average %.3f, lowest %.3f, highest %.3f m/s^2 RMS", vibThisRun.avg(), vibThisRun.mn, vibThisRun.mx);
     }
     vibThisRun.reset();
-    notify(PRIO_PUMP, "", " stopped", "Stopped at %s (ran %.1f s)", at, seconds);
+    // The "stopped" push goes out from finishDropCheck, with the level after the run.
+    snprintf(dropStopAt, sizeof(dropStopAt), "%s", at);
     dropCheckPending = true;
     dropStopMs = eventMs;
     dropRunSeconds = seconds;
