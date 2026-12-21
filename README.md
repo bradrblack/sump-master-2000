@@ -519,6 +519,12 @@ firmware updates.
 - A settings change is recorded in InfluxDB (`sump_config`) and marked on the
   dashboard.
 
+## Home Screen widget (iPhone)
+
+Show the water level and pump state on your iPhone's Home Screen with the free
+Scriptable app, reading straight from InfluxDB on your network. Setup, the
+script and troubleshooting are in [widget/scriptable-home-screen-widget.md](widget/scriptable-home-screen-widget.md).
+
 ## Notes and gotchas
 
 - Wi-Fi TX power is set to 15 dBm (`WIFI_TX_POWER`). This was needed on older
