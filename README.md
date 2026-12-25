@@ -578,11 +578,9 @@ more. Each widget shows how old its reading is.
 ### Using the widgets away from home
 
 The widgets only reach InfluxDB while the iPhone is on your home network. To
-use them elsewhere, install [Tailscale](https://tailscale.com) on the iPhone and
-on the server that runs InfluxDB, and sign both into the same tailnet. Tailscale
-then carries the connection over an encrypted link, with no port opened to the
-internet. Use the server's Tailscale address (`100.x.y.z`) as `HOST` in the
-scripts. Keep the Local Network permission on, as above.
+use them elsewhere, you need a way to reach the server from outside, such as a
+VPN. [Tailscale](https://tailscale.com) is one option. The scripts only need
+`HOST` to point at an address the iPhone can reach.
 
 For troubleshooting and the full setup notes, see
 [widget/scriptable-home-screen-widget.md](widget/scriptable-home-screen-widget.md).
