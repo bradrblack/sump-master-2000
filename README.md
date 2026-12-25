@@ -519,6 +519,65 @@ firmware updates.
 - A settings change is recorded in InfluxDB (`sump_config`) and marked on the
   dashboard.
 
+## iPhone Home Screen widgets
+
+Two free [Scriptable](https://scriptable.app) widgets show the sump from your
+iPhone's Home Screen, reading straight from InfluxDB on your network:
+
+| Widget | Size | Shows |
+|---|---|---|
+| **Sump Pit** (`widget/sump-pit.js`) | Small | Level in cm, distance to high water, pump running or off, and how old the reading is |
+| **Sump Chart** (`widget/sump-chart.js`) | Medium or Large | The same, plus the last 24 hours of water depth with the high-water line and pump runs |
+
+The pictures below are sample layouts, not screenshots. The real widgets use your
+own data.
+
+<p align="center">
+  <img src="./widget/images/sump-pit-small.svg" width="200" alt="Sample Sump Pit small widget" />
+  &nbsp;&nbsp;
+  <img src="./widget/images/sump-chart-medium.svg" width="400" alt="Sample Sump Chart medium widget" />
+</p>
+
+### Before you start
+
+- The Scriptable app on your iPhone.
+- The iPhone on your home Wi-Fi, or on Tailscale with the Pi reachable.
+- An InfluxDB 2 API token with **read** access to the bucket.
+- Your InfluxDB address and organization name.
+
+### Step 1: Allow Local Network access
+
+Go to **Settings > Privacy & Security > Local Network** and turn on
+**Scriptable**. Without this, the widgets can't reach InfluxDB.
+
+### Step 2: Add the scripts
+
+For each widget, make a new script in Scriptable and paste in the matching file
+from `widget/`:
+
+1. Open the file on GitHub, tap **Raw**, and copy everything.
+2. In Scriptable, tap **+**, paste, and name it (`Sump Pit` or `Sump Chart`).
+3. At the top of the script, set `HOST` to your InfluxDB address (for example
+   `http://192.168.x.y:8086`), `ORG` to your organization, and `TOKEN` to your
+   token, between the quotes. The token stays on this phone.
+4. Tap **Done**, then the play button. The preview should show the widget. If it
+   shows "No data", the error text under it says what to check.
+
+### Step 3: Add the widget to the Home Screen
+
+1. Long-press an empty spot on the Home Screen, tap **+**, and search for
+   **Scriptable**.
+2. For **Sump Pit**, add the **Small** widget. For **Sump Chart**, add the
+   **Medium** or **Large** widget.
+3. Long-press the new widget, choose **Edit Widget**, set **Script** to the
+   matching script, and set **When Interacting** to **Run Script**.
+
+iOS decides how often Scriptable widgets refresh, usually every 15 minutes or
+more. Each widget shows how old its reading is.
+
+For troubleshooting and the full setup notes, see
+[widget/scriptable-home-screen-widget.md](widget/scriptable-home-screen-widget.md).
+
 ## Notes and gotchas
 
 - Wi-Fi TX power is set to 15 dBm (`WIFI_TX_POWER`). This was needed on older
