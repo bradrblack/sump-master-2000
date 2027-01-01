@@ -585,6 +585,100 @@ VPN. [Tailscale](https://tailscale.com) is one option. The scripts only need
 For troubleshooting and the full setup notes, see
 [widget/scriptable-home-screen-widget.md](widget/scriptable-home-screen-widget.md).
 
+## Apple Watch complication (Home Assistant)
+
+With the board [in Home Assistant](#home-assistant), the Home Assistant app can
+put a dial on your watch face: the needle and number show the water depth in cm,
+blue normally and red while the pump runs.
+
+<p align="center">
+  <img src="./widget/images/watch-dial.svg" width="360" alt="Illustration of the dial complication: blue with the pump off, red with the pump on" />
+</p>
+
+The picture is an illustration, not a screenshot. The exact look depends on your
+watch face.
+
+You need the Home Assistant app on the iPhone and watch, signed in as an
+**administrator** (templates require it).
+
+**Your entity names may differ.** The templates use
+`sensor.sump_master_2000_water_depth` and `binary_sensor.sump_master_2000_pump`.
+A renamed board, or an older copy of the device, gives different names (such as
+`..._pump_2`). Check yours in Home Assistant under **Developer Tools > States**
+(**Settings > Tools** on newer versions) and use the ones that show live values.
+
+### 1. Create the complication
+
+On the iPhone, in the Home Assistant app's settings, open **Apple Watch** and add
+a **Circular** complication with **Template** as the source.
+
+**Display name** (the number in the middle, `--` when there's no reading):
+
+```jinja
+{% set d = states('sensor.sump_master_2000_water_depth') %}{{ d | float | round(0) | int if is_number(d) else '--' }}
+```
+
+**Value template** (the dial position; replace `38` with your high-water alarm
+depth in cm, so a full dial means the alarm):
+
+```jinja
+{{ [[states('sensor.sump_master_2000_water_depth') | float(0) / 38, 0] | max, 1] | min }}
+```
+
+### 2. Make it a dial
+
+Under **Customize**:
+
+- Turn on **Show as gauge / ring**, and pick **Open** for a dial or **Ring** for
+  a full circle.
+- Turn on custom colors, choose **Color from template**, and use this for the
+  **Gauge color**:
+
+  ```jinja
+  {{ '#FF3B30' if is_state('binary_sensor.sump_master_2000_pump', 'on') else '#0A84FF' }}
+  ```
+
+- Optional, for watch faces that don't allow color changes: under **Title**, turn
+  on **Show**, set **Content** to **Custom**, and add this template. The title is
+  small, so shorten it to `On` and `Off` if it's hard to read. If it looks blank
+  in the app's preview, check the template's result line and then the watch.
+
+  ```jinja
+  {{ 'Sump: On' if is_state('binary_sensor.sump_master_2000_pump', 'on') else 'Sump: Off' }}
+  ```
+
+### 3. Put it on the watch
+
+Tap **Reload Complications** on the **Complications** screen, then open Home
+Assistant on the watch once. Press and hold the watch face, tap **Edit**, swipe
+to the complications, and pick the new one under Home Assistant. If it isn't
+listed, restart the watch.
+
+### 4. Refresh when the pump starts or stops (optional)
+
+The watch updates complications on its own only about every 15 minutes. This
+automation asks for an update when the pump changes. Replace `your_iphone` with
+your phone's name; typing `notify.mobile_app` under **Developer Tools > Actions**
+lists it.
+
+```yaml
+alias: Refresh watch when sump pump changes
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.sump_master_2000_pump
+    to: ["on", "off"]
+actions:
+  - action: notify.mobile_app_your_iphone
+    data:
+      message: update_complications
+```
+
+These forced updates are limited to 50 a day and don't work with Local Push, so a
+short pump run may be over before the watch shows it. Don't rely on the watch for
+high-water alerts; use the [ntfy pushes](#notifications). See the
+[Home Assistant complication docs](https://companion.home-assistant.io/docs/apple-watch/complications)
+for more.
+
 ## Notes and gotchas
 
 - Wi-Fi TX power is set to 15 dBm (`WIFI_TX_POWER`). This was needed on older
